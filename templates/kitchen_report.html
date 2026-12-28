@@ -1,0 +1,41 @@
+<section class="panel kitchen-report">
+  <div class="panel-head"><div><h2>Morning preparation & dispatch</h2><p class="panel-subtitle">08:00 London time · {{report_day.strftime('%d %B %Y')}}</p></div><span class="badge {{'match' if report else 'unverified'}}">{{report.delivery_state|replace('_',' ')|title if report else 'Scheduled'}}</span></div>
+  <form class="report-date-filter" method="get" action="{{url_for('dashboard')}}"><input type="hidden" name="view" value="report"><label>Business date<input type="date" name="date" value="{{report_day.isoformat()}}" max="{{current.date().isoformat()}}" required></label><button type="submit">View report</button><a class="button secondary" href="{{url_for('dashboard',view='report')}}">Current day</a></form>
+  {% if available_dates %}<div class="report-history"><span>Saved reports:</span>{% for day in available_dates[:7] %}<a href="{{url_for('dashboard',view='report',date=day.isoformat())}}" {{'aria-current=page' if day==report_day else ''}}>{{day.strftime('%d %b %Y')}}</a>{% endfor %}</div>{% endif %}
+  {% if report %}
+  <div class="kitchen-actions"><a class="button secondary" href="{{url_for('export_report',date=report_day.isoformat())}}">Export discrepancy CSV</a><button type="button" id="print-report">Print / save PDF</button></div>
+  <div class="kitchen-metrics">
+    <article><small>Stores needing stock</small><strong>{{kitchen.stores|length}}</strong></article>
+    <article><small>Products to prepare</small><strong>{{kitchen.preparation|length}}</strong></article>
+    <article><small>Prepared products</small><strong><span id="prepared-count">0</span> / {{kitchen.preparation|length}}</strong></article>
+  </div>
+  <h3>1. Total food to prepare</h3>
+  <p>Confirmed shortages only. Quantities are added by product and unit; a dash means none needed.</p>
+  {% if kitchen.preparation %}
+  <div class="table-wrap"><table class="prep-table" id="prep-table" data-check-key="{{kitchen.check_key}}">
+    <thead><tr><th scope="col">Product</th>{% for store in kitchen.stores %}<th scope="col">{{store}}</th>{% endfor %}<th scope="col" class="total-cell">Total to prepare</th><th scope="col">Prepared</th></tr></thead>
+    <tbody>{% for item in kitchen.preparation %}
+      <tr><th scope="row"><strong>{{item.product}}</strong><small>{{item.unit}} · {{item.sku}}</small></th>{% for store in kitchen.stores %}<td>{{item.cells.get(store,'—')}}</td>{% endfor %}<td class="total-cell"><strong>{{item.total}} {{item.unit}}</strong></td><td><input type="checkbox" class="prep-check" value="{{item.sku}}-{{item.unit}}" aria-label="Mark {{item.product}} prepared"></td></tr>
+    {% endfor %}</tbody></table></div>
+  <p class="kitchen-note">Checklist is a local browser aid, not a shared dispatch record or inventory update.</p>
+  {% else %}<div class="notice kitchen-clear">No confirmed shortages. No replacement stock to prepare.</div>{% endif %}
+  <h3>2. Dispatch to stores</h3>
+  <p>Use each store's original notes when packing and sending missing stock.</p>
+  {% for group in kitchen.dispatch %}
+  <article class="dispatch-card"><header><h4>{{group.store}}</h4><span>{{group['items']|length}} missing {{'item' if group['items']|length==1 else 'items'}}</span></header>
+    <div class="table-wrap"><table><thead><tr><th scope="col">Missing item</th><th scope="col">Send quantity</th><th scope="col">Store note</th></tr></thead><tbody>{% for row in group['items'] %}<tr><td><strong>{{row.product}}</strong></td><td class="send-qty">{{row.missing}} {{row.unit}}</td><td>{{row.notes or '—'}}</td></tr>{% endfor %}</tbody></table></div>
+  </article>
+  {% else %}<p class="kitchen-note">No dispatch instructions required.</p>{% endfor %}
+  <h3>3. Separate follow-up</h3>
+  <p>Do not add these quantities to kitchen preparation totals.</p>
+  <details class="followup"><summary>Overdeliveries · {{kitchen.overdeliveries|length}} lines</summary>
+  <div class="table-wrap"><table><thead><tr><th>Store</th><th>Product</th><th>Extra</th><th>Store note</th></tr></thead><tbody>{% for row in kitchen.overdeliveries %}<tr><td>{{row.store}}</td><td>{{row.product}}</td><td>{{row.variance}} {{row.unit}}</td><td>{{row.notes}}</td></tr>{% else %}<tr><td colspan="4">No overdeliveries.</td></tr>{% endfor %}</tbody></table></div></details>
+  <details class="followup"><summary>Unverified stock · {{kitchen.unchecked|length}} lines — contact store</summary>
+  <div class="table-wrap"><table><thead><tr><th>Store</th><th>Product</th><th>Ordered</th><th>Status</th></tr></thead><tbody>{% for row in kitchen.unchecked %}<tr><td>{{row.store}}</td><td>{{row.product}}</td><td>{{row.ordered}} {{row.unit}}</td><td>NOT VERIFIED</td></tr>{% else %}<tr><td colspan="4">All stock lines verified.</td></tr>{% endfor %}</tbody></table></div></details>
+  <details class="followup email-preview"><summary>Original scheduled email preview</summary>
+    <div class="email"><p><b>To:</b> Central kitchen{% if demo %} (fictional recipient){% endif %}</p><p><b>Subject:</b> {{report.subject}}</p><p><b>Generated:</b> {{report.generated_at}}</p><pre>{{report.body}}</pre></div>
+  </details>
+  <p class="kitchen-note">Prepared from the frozen 08:00 snapshot. {% if demo %}No actual email was sent. {% endif %}Kitchen resolutions remain in the discrepancy workflow.</p>
+  <script src="{{url_for('static',filename='kitchen-report.js')}}" defer></script>
+  {% else %}<div class="notice">{% if report_day==current.date() and current.strftime('%H:%M')<'08:00' %}The report becomes available at 08:00 London time. {% if demo %}Set the demo clock to 08:00 after checking the delivered stock.{% endif %}{% else %}No saved report exists for {{report_day.strftime('%d %B %Y')}}. Select another business date. No report is reconstructed from current inventory.{% endif %}</div>{% endif %}
+</section>

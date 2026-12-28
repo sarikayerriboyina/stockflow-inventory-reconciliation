@@ -1,0 +1,8 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>StockFlow | Sign in</title><link rel="stylesheet" href="{{url_for('static',filename='style.css')}}"></head>
+<body class="login-page"><main class="login-main"><section class="login-card">
+<a class="login-brand" href="{{url_for('login')}}"><span class="mark">S</span> StockFlow</a>
+<h1>Sign in</h1><p>Access your store, kitchen or administration workspace.</p>
+{% for category, message in get_flashed_messages(with_categories=true) %}<div role="alert" class="flash {{category}}">{{message}}</div>{% endfor %}
+<form method="post"><input type="hidden" name="csrf" value="{{csrf}}"><label>Username<input name="username" autocomplete="username" required maxlength="80"></label><label>Password<input type="password" name="password" autocomplete="current-password" required maxlength="256"></label><button type="submit">Sign in</button></form>
+{% if demo %}<details class="login-demo"><summary>Fictional demo accounts</summary><p>For the local portfolio demonstration only. Never use these credentials in a real deployment.</p><div class="table-wrap"><table><thead><tr><th>Username</th><th>Password</th></tr></thead><tbody>{% for username, details in demo_users.items() %}<tr><td>{{username}}</td><td><code>{{details[2]}}</code></td></tr>{% endfor %}</tbody></table></div></details>{% endif %}
+</section></main></body></html>

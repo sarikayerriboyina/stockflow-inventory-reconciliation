@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>StockFlow | Inventory exception management</title>
+<link rel="stylesheet" href="{{ url_for('static',filename='style.css') }}">
+{% if view=="report" %}<link rel="stylesheet" href="{{url_for('static',filename='kitchen-report.css')}}">{% endif %}
+</head>
+<body>
+<aside class="sidebar">
+  <a href="{{url_for('dashboard')}}" class="brand"><span class="mark">S</span><span>StockFlow<small>{{'Store portal' if g.user.role=='store' else 'Kitchen portal' if g.user.role=='kitchen' else 'Admin portal'}}</small></span></a>
+  <nav>
+    {% for key, label, glyph in [('dashboard','Overview','▦'),('orders','Ordered stock','▤'),('delivery','Delivered stock','◉'),('exceptions','Discrepancies','!'),('report','Kitchen email','✉'),('audit','Audit trail','≡'),('store_report','My store reports','▥'),('admin_report','Business reports','▥'),('users','User management','⚙')] if key in allowed_views %}
+    <a class="{{'active' if view==key else ''}}" href="{{url_for('dashboard',view=key)}}"><span class="nav-icon" aria-hidden="true">{{glyph}}</span>{{label}}{% if key=='exceptions' %}<span class="count">{{stats.open}}</span>{% endif %}</a>
+    {% endfor %}
+  </nav>
+  <div class="side-note"><strong>{{g.user.username}} · {{g.user.role|title}}</strong>{% if g.store_name %}<p>{{g.store_name}} location</p>{% endif %}{% if demo %}<p>Fictional portfolio demo · no live email</p>{% endif %}<form method="post" action="{{url_for('logout')}}"><input type="hidden" name="csrf" value="{{csrf}}"><button class="logout-button" type="submit">Sign out</button></form></div>
+</aside>
+<main>
+<header class="topbar"><div><small>OPERATIONS CONTROL CENTRE</small><h1>{{ {'dashboard':'Daily overview','orders':'Ordered stock','delivery':'Delivered stock','exceptions':'Discrepancies','report':'Kitchen email','audit':'Audit trail','store_report':'Store reports','users':'User management','admin_report':'Business reports'}[view] }}</h1></div><div class="date"><span class="live-indicator"><i></i> {{'DEMO SESSION' if demo else 'OPERATIONS'}}</span><strong>{{current.strftime('%d %b %Y')}} · {{current.strftime('%H:%M')}}</strong><span>Europe/London</span></div></header>
+{% if demo %}
+<section class="clockbar">
+  <div><span class="phase">{{phase}}</span><span class="clock-caption">Demo clock · 07:00–08:00 verification window</span></div>
+  <form method="post" action="{{url_for('set_clock')}}" class="clock-form"><input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="view" value="{{view}}"><label for="time">Simulate time</label><select id="time" name="time">{% for t in ['06:45','07:00','07:30','07:59','08:00','08:30'] %}<option {{'selected' if current.strftime('%H:%M')==t else ''}}>{{t}}</option>{% endfor %}</select><button type="submit">Set time</button></form>
+</section>
+{% endif %}
+{% for category, message in get_flashed_messages(with_categories=true) %}<div role="alert" class="flash {{category}}">{{message}}</div>{% endfor %}
+{% macro badge(value) %}<span class="badge {{value|lower}}">{{ value|replace('_',' ')|title }}</span>{% endmacro %}
+{% macro filters() %}
+<form class="filterbar" method="get" action="{{url_for('dashboard')}}">
+  <input type="hidden" name="view" value="{{view}}">
+  <label>Location<select name="location"><option value="">All locations</option>{% for store in stores %}<option value="{{store.name}}" {{'selected' if store.name==location else ''}}>{{store.name}}</option>{% endfor %}</select></label>
+  {% if not (view=="orders" and g.user.role=="kitchen") %}<label>Status<select name="status"><option value="">All statuses</option>{% for state in ['MATCH','SHORTAGE','OVERDELIVERY','UNVERIFIED','RESOLVED'] %}<option value="{{state}}" {{'selected' if state==filter_status else ''}}>{{state|replace('_',' ')|title}}</option>{% endfor %}</select></label>{% endif %}
+  <label class="search">Search item or SKU<input name="q" placeholder="e.g. GRN-01" value="{{search}}"></label>
+  <button type="submit">Apply filters</button><a class="clear" href="{{url_for('dashboard',view=view)}}">Clear</a>
+</form>
+{% endmacro %}
+{% macro stocktable(items, mode) %}
+<div class="table-caption">{{items|length}} stock {{'line' if items|length==1 else 'lines'}}{% if location %} · {{location}}{% endif %}</div><div class="table-wrap"><table><thead><tr><th>Store / product</th><th>Ordered</th><th>Delivered</th><th>Variance</th><th>Status</th>{% if mode=='delivery' %}<th>Verification</th>{% elif mode=='exceptions' %}<th>Notes / kitchen action</th>{% endif %}</tr></thead><tbody>
+{% for r in items %}
+<tr><td><strong>{{r.store}}</strong><small>{{r.product}} · {{r.sku}}</small></td><td>{{r.ordered}} {{r.unit}}</td><td>{{r.delivered}} {{r.unit}}{% if not r.verified %}<small>Copied, not checked</small>{% endif %}</td><td>{% if r.variance is not none %}<span class="{{'negative' if r.status=='SHORTAGE' else 'positive' if r.status=='OVERDELIVERY' else ''}}">{{r.variance}} {{r.unit}}</span>{% if r.pct is not none %}<small>{{r.pct}}%</small>{% else %}<small>Zero order: check manually</small>{% endif %}{% else %}—{% endif %}</td><td>{{ badge(r.status) }}{% if r.status=='SHORTAGE' and r.pct is not none and r.pct <= -20 %}<small class="critical">High variance</small>{% endif %}</td>
+{% if mode=='delivery' %}<td>{% if allow_verify %}<form method="post" action="{{url_for('check_delivery',row_id=r.id)}}" class="inline-form"><input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="location" value="{{location}}"><input type="hidden" name="status" value="{{filter_status}}"><input type="hidden" name="q" value="{{search}}"><label>Actual <input aria-label="Actual quantity for {{r.store}} {{r.product}}" name="delivered" type="number" min="0" max="100000" step="0.001" value="{{r.delivered}}" required></label><label>Notes <input aria-label="Stock notes for {{r.store}} {{r.product}}" name="notes" value="{{r.notes}}" maxlength="500" placeholder="Required for variances"></label><button type="submit">Verify</button></form>{% else %}<small>{{r.notes or 'No editable review window'}}</small>{% endif %}</td>
+{% elif mode=='exceptions' %}<td><p class="notes">{{r.notes or 'Contact store to confirm physical stock.'}}</p>{% if r.resolution %}<small>Resolved: {{r.resolution}}</small>{% elif g.user.role=='kitchen' and report and r.verified and r.status in ['SHORTAGE','OVERDELIVERY'] %}<form method="post" class="resolve" action="{{url_for('resolve_row',row_id=r.id)}}"><input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="location" value="{{location}}"><input type="hidden" name="status" value="{{filter_status}}"><input type="hidden" name="q" value="{{search}}"><label for="resolution-{{r.id}}" class="sr-only">Resolution note</label><input id="resolution-{{r.id}}" name="resolution" maxlength="500" placeholder="Corrective action taken" required><button type="submit">Resolve</button></form>{% endif %}</td>{% endif %}</tr>
+{% else %}<tr><td colspan="{{6 if mode in ['delivery','exceptions'] else 5}}" class="empty">No matching stock records for this date.</td></tr>{% endfor %}
+</tbody></table></div>{% endmacro %}
+{% macro matrix_table(mode) %}
+<div class="table-caption">{{matrix|length}} store {{'row' if matrix|length==1 else 'rows'}} · {{rows|length}} stock lines · scroll horizontally to view products</div>
+<div class="table-wrap matrix-wrap"><table class="matrix"><thead><tr><th scope="col">Store</th>{% for p in columns %}<th scope="col"><span>{{p.name}}</span><small>{{p.unit}}</small></th>{% endfor %}<th scope="col">Action</th></tr></thead><tbody>
+{% for st in matrix %}<tr data-store-row="{{st.name}}"><th scope="row">{{st.name}}</th>{% for p in columns %}{% set r=st.cells.get(p.id) %}<td>{% if r %}{% if mode=='orders' %}{{r.ordered}}{% else %}<span class="matrix-value {{r.status|lower}}" title="{{r.status}} · ordered {{r.ordered}}">{{r.delivered}}</span>{% if not r.verified %}<small>Unchecked</small>{% elif r.variance != '0' %}<small>{{r.variance}} variance</small>{% endif %}{% endif %}{% else %}<span class="muted">—</span>{% endif %}</td>{% endfor %}<td><a class="button secondary compact" href="{{url_for('dashboard',view=mode,location=st.name)}}{{'#store-form' if g.user.role=='store' else ''}}">{{('Open order' if mode=='orders' else 'Review store') if g.user.role=='store' else 'View store'}}</a></td></tr>{% else %}<tr><td colspan="{{columns|length+2}}" class="empty">No matching stock records.</td></tr>{% endfor %}
+</tbody></table></div>
+{% if mode=='delivery' %}<div class="matrix-legend"><span><i class="matrix-value shortage">−</i> Shortage</span><span><i class="matrix-value overdelivery">+</i> Overdelivery</span><span><i class="matrix-value unverified">?</i> Unchecked copy</span></div>{% endif %}
+{% endmacro %}
+{% macro store_picker() %}
+<form class="store-picker" method="get" action="{{url_for('dashboard')}}#store-form"><input type="hidden" name="view" value="{{view}}"><label>Choose store<select name="location" required><option value="">Select a location</option>{% for st in stores %}<option value="{{st.name}}" {{'selected' if st.name==location else ''}}>{{st.name}}</option>{% endfor %}</select></label><button type="submit">Open store</button></form>
+{% endmacro %}
+{% macro exception_groups() %}
+<div class="table-caption">{{groups|length}} affected stores · confirmed differences only</div>
+<div class="exception-groups">{% for g in groups %}
+<details class="exception-group"><summary><strong>{{g.name}}</strong><span>{{g.rows|selectattr('status','equalto','SHORTAGE')|list|length}} shortages</span><span>{{g.rows|selectattr('status','equalto','OVERDELIVERY')|list|length}} excesses</span><span>{{g.rows|selectattr('status','equalto','RESOLVED')|list|length}} resolved</span><span class="expand-label">Details</span></summary>{{stocktable(g.rows,'exceptions')}}</details>
+{% else %}<p class="empty">No confirmed discrepancies match these filters.</p>{% endfor %}</div>
+{% endmacro %}
+{% if view=='dashboard' %}
+<section class="hero-status">
+  <div><span class="hero-kicker">DAILY RECONCILIATION</span><h2>Morning stock control</h2><p>Track every stock line across {{stores|length}} locations before the kitchen’s 08:00 reporting deadline.</p><a class="hero-action" href="{{url_for('dashboard',view='delivery')}}">Review delivered stock</a></div>
+  <div class="hero-clock"><span class="hero-label">VERIFICATION STATUS</span><strong>{{stats.verification_rate}}<small>%</small></strong><div class="hero-progress"><span style="width:{{stats.verification_rate}}%"></span></div><p>{{stats.verified}} of {{stats.total}} lines physically checked</p></div>
+</section>
+<section class="stats">
+  <article><span class="metric-symbol order-symbol">▤</span><small>Total order lines</small><strong>{{stats.total}}</strong><span>{{stores|length}} active locations</span></article>
+  <article><span class="metric-symbol verified-symbol">✓</span><small>Verified stock</small><strong>{{stats.verified}}<em>/{{stats.total}}</em></strong><span>{{stats.match_rate}}% of verified lines match</span></article>
+  <article><span class="metric-symbol exception-symbol">!</span><small>Open discrepancies</small><strong class="negative">{{stats.open}}</strong><span>{{stats.shortage}} shortages · {{stats.overdelivery}} excesses</span></article>
+  <article><span class="metric-symbol waiting-symbol">◷</span><small>Awaiting verification</small><strong>{{stats.unverified}}</strong><span>Physical checks pending</span></article>
+</section>
+<section class="analytics">
+  <article class="panel"><div class="panel-head"><div><h2>Location performance</h2><p class="panel-subtitle">Stock verification and exception workload by store</p></div><span class="subtle-pill">{{stores|length}} stores</span></div>
+   <div class="location-list">{% for st in store_stats %}
+    <a class="location-row" href="{{url_for('dashboard',view='delivery',location=st.name)}}">
+      <div class="loc-header"><div class="loc-name"><span class="store-icon">{{st.name[0]}}</span><div><strong>{{st.name}}</strong><small>{{st.verified}} / {{st.total}} verified</small></div></div><b>{{st.verification_rate}}%</b></div>
+      <div class="stackbar" role="img" aria-label="{{st.matched}} matching, {{st.shortage}} shortage, {{st.overdelivery}} excess, {{st.resolved}} resolved, {{st.unverified}} unverified">{% if st.total %}{% for key,color in [('matched','matched'),('shortage','shortage'),('overdelivery','overdelivery'),('resolved','resolved'),('unverified','unverified')] %}<span class="{{color}}" style="width:{{100*st[key]/st.total}}%"></span>{% endfor %}{% endif %}</div>
+      <div class="loc-footer"><span>{{st.open}} open exceptions</span><span>{{st.unverified}} pending checks</span></div>
+    </a>
+   {% endfor %}</div>
+   <div class="legend">{% for color, name in [('matched','Match'),('shortage','Shortage'),('overdelivery','Excess'),('resolved','Resolved'),('unverified','Unchecked')] %}<span><i class="{{color}}"></i>{{name}}</span>{% endfor %}</div>
+  </article>
+  <article class="panel"><div class="panel-head"><h2>Reconciliation breakdown</h2><span class="subtle-pill">Line-based</span></div>
+    {% set total=stats.total or 1 %}{% set a=100*stats.matched/total %}{% set b=a+100*stats.shortage/total %}{% set c=b+100*stats.overdelivery/total %}{% set d=c+100*stats.resolved/total %}
+    <div class="donut" role="img" aria-label="{{stats.matched}} matched, {{stats.shortage}} shortage, {{stats.overdelivery}} excess, {{stats.resolved}} resolved, {{stats.unverified}} unverified" style="background:conic-gradient(var(--matched) 0 {{a}}%, var(--shortage) {{a}}% {{b}}%,var(--overdelivery) {{b}}% {{c}}%,var(--resolved) {{c}}% {{d}}%,var(--unverified) {{d}}% 100%)"><div><strong>{{stats.total}}</strong><span>Total stock lines</span></div></div>
+    <div class="status-breakdown">
+    {% for key,name,color in [('matched','Matched stock','matched'),('shortage','Shortages','shortage'),('overdelivery','Overdeliveries','overdelivery'),('resolved','Resolved','resolved'),('unverified','Unverified','unverified')] %}<div><span><i class="{{color}}"></i>{{name}}</span><strong>{{stats[key]}}</strong></div>{% endfor %}
+    </div>
+  </article>
+</section>
+<section class="two-col">
+  <article class="panel"><h2>Daily process</h2><div class="timeline"><div><i></i><strong>Before 07:00</strong><p>Store orders create unverified delivery records.</p></div><div><i class="green"></i><strong>07:00–08:00</strong><p>Physical stock verification and variance notes.</p></div><div><i></i><strong>08:00</strong><p>Lock verification and generate the kitchen digest.</p></div><div><i></i><strong>After 08:00</strong><p>Kitchen reviews shortages and records corrective action.</p></div></div></article>
+  <article class="panel"><h2>Kitchen digest</h2><div class="digest-status"><span class="badge {{'match' if report else 'unverified'}}">{{'Generated' if report else 'Scheduled for 08:00'}}</span><h3>{{'Report is ready' if report else 'Awaiting verification cutoff'}}</h3><p>{{'The immutable snapshot is in the simulated email outbox. No actual email was sent.' if report else 'Confirmed discrepancies and unverified stock will be included in the daily report.'}}</p><a class="button secondary" href="{{url_for('dashboard',view='report')}}">View report</a></div></article>
+</section>
+<section class="panel"><div class="panel-head"><h2>Affected stores</h2><a href="{{url_for('dashboard',view='exceptions')}}">View all discrepancies</a></div>{{exception_groups()}}</section>
+{% elif view=='orders' %}
+{% if g.user.role=='kitchen' %}<section class="panel"><h2>Consolidated kitchen order totals</h2><p>Total requested quantities across all stores for the current business day.</p><div class="table-wrap"><table><thead><tr><th>Product</th><th>Total ordered</th></tr></thead><tbody>{% for item in order_totals %}<tr><td>{{item.product}}</td><td><strong>{{item.total}} {{item.unit}}</strong></td></tr>{% else %}<tr><td colspan="2">No orders yet.</td></tr>{% endfor %}</tbody></table></div></section>{% endif %}
+<section class="panel"><div class="panel-head"><h2>Daily ordered stock</h2><span class="subtle-pill">One row per store</span></div>{{filters()}}{{matrix_table('orders')}}</section>
+{% if g.user.role=="store" %}<section class="panel" id="store-form"><h2>Store order form</h2><p>Select a location and submit all new product quantities together. Existing orders remain unchanged.</p>{{store_picker()}}
+{% if not allow_order %}<div class="notice">Order entry is closed. Set the demo clock to 06:45 to add items before the reporting window.</div>{% elif selected %}
+<form method="post" action="{{url_for('submit_store_order')}}" class="batch-form"><input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="location" value="{{selected.name}}"><input type="hidden" name="store" value="{{selected.id}}">
+<div class="order-grid">{% for p in products %}{% set r=order_cells.get(p.id) %}<label>{{p.name}} <small>{{p.unit}} · {{p.sku}}</small><input name="qty_{{p.id}}" type="number" min="0" max="100000" step="0.001" value="{{r.ordered if r else ''}}" placeholder="Not ordered" {{'disabled' if r else ''}}></label>{% endfor %}</div>
+<div class="form-actions"><small>Blank products are not submitted. Enter zero only for a deliberate zero order.</small><button type="submit">Submit store order</button></div></form>{% endif %}</section>
+{% endif %}
+{% elif view=='delivery' %}
+<section class="panel"><div class="panel-head"><h2>Delivered quantity by location</h2><span class="subtle-pill">One row per store</span></div><p>Copied quantities are not verified until physically confirmed.</p>{{filters()}}{{matrix_table('delivery')}}</section>
+{% if g.user.role=="store" %}<section class="panel" id="store-form"><h2>Store delivery form</h2><p>Review all products for a store, adjust actual quantities, add notes for differences, and submit once.</p>{{store_picker()}}
+{% if not allow_verify %}<div class="notice">Verification is locked outside 07:00–08:00 London time or after the report is generated.</div>{% elif selected and form_rows %}
+<form method="post" action="{{url_for('submit_store_delivery')}}" class="batch-form"><input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="store" value="{{selected.id}}"><input type="hidden" name="location" value="{{selected.name}}">
+<div class="batch-rows"><div class="batch-head"><span>Product</span><span>Ordered</span><span>Actual</span><span>Variance note</span></div>{% for r in form_rows %}
+<div class="batch-line"><div><strong>{{r.product}}</strong><small>{{r.sku}} · {{r.unit}} · {{r.status|title}}</small></div><div class="reference-qty">{{r.ordered}} {{r.unit}}</div><label><span class="sr-only">Actual quantity for {{r.store}} {{r.product}}</span><input name="actual_{{r.id}}" type="number" min="0" max="100000" step="0.001" required value="{{r.delivered}}"></label><label><span class="sr-only">Notes for {{r.product}}</span><input name="notes_{{r.id}}" maxlength="500" value="{{r.notes}}" placeholder="Required if actual differs"></label></div>{% endfor %}</div>
+<label class="confirmation"><input type="checkbox" name="confirmed" value="yes" required> I physically checked every listed item for {{selected.name}}.</label><div class="form-actions"><small>All {{form_rows|length}} lines will be saved together or none will be saved.</small><button type="submit">Submit store verification</button></div></form>
+{% elif selected %}<p>No orders exist for this store.</p>{% endif %}</section>
+{% endif %}
+{% elif view=='exceptions' %}
+<section class="panel"><h2>Confirmed discrepancies</h2><p>Only stores with verified nonzero differences appear here. Expand a store to review variance notes and kitchen actions.</p>{{filters()}}{{exception_groups()}}</section>
+<section class="panel"><h2>Verification follow-up</h2><p>Unchecked stock is not a confirmed discrepancy. Follow up before preparing replacements.</p><div class="pending-list">{% for st in pending if st.count %}{% if g.user.role=="kitchen" %}<div class="pending-entry"><strong>{{st.name}}</strong><span>{{st.count}} unchecked — contact store</span></div>{% else %}<a href="{{url_for('dashboard',view='delivery',location=st.name)}}"><strong>{{st.name}}</strong><span>{{st.count}} unchecked</span></a>{% endif %}{% else %}<p>All existing stock lines have been verified.</p>{% endfor %}</div></section>
+{% elif view=='report' %}
+{% include 'kitchen_report.html' %}
+{% elif view=='store_report' %}
+{% include 'store_report.html' %}
+{% elif view=='admin_report' %}
+{% include 'admin_report.html' %}
+{% elif view=='users' %}
+{% include 'users.html' %}
+{% elif view=='audit' %}
+<section class="panel"><h2>Operational audit trail</h2><div class="table-wrap"><table><thead><tr><th>London timestamp</th><th>Event</th><th>Detail</th></tr></thead><tbody>{% for a in audits %}<tr><td>{{a.at}}</td><td><strong>{{a.action|replace('_',' ')|title}}</strong></td><td>{{a.details}}</td></tr>{% else %}<tr><td colspan="3">No activity.</td></tr>{% endfor %}</tbody></table></div></section>
+{% endif %}
+<footer>Portfolio demonstration · Built with Python, Flask, SQLAlchemy and a configurable SQL database.</footer>
+</main>
+</body>
+</html>
