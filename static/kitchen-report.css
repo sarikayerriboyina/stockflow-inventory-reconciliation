@@ -1,0 +1,33 @@
+/* Only loaded on the kitchen report view. */
+.kitchen-report .kitchen-actions{display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap;margin:18px 0}
+.kitchen-report .kitchen-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:16px 0 27px}
+.kitchen-report .kitchen-metrics article{background:#edf5f3;border:1px solid #d8e8e3;border-radius:10px;padding:15px}
+.kitchen-report .kitchen-metrics small{display:block;color:var(--muted);font-size:12px;font-weight:650}
+.kitchen-report .kitchen-metrics strong{display:block;font-size:32px;letter-spacing:-.04em;color:var(--teal);margin:3px 0}
+.kitchen-report h3{font-size:20px;margin-top:26px;margin-bottom:7px}
+.kitchen-report .prep-table{min-width:650px}
+.kitchen-report .prep-table th,.kitchen-report .prep-table td{text-align:center;vertical-align:middle}
+.kitchen-report .prep-table th:first-child{text-align:left;white-space:normal;min-width:120px}
+.kitchen-report .prep-table th small{display:block;font-size:11px;color:var(--muted);font-weight:400}
+.kitchen-report .prep-table .total-cell{background:#e4f2ec;color:#145c4e;white-space:nowrap}
+.kitchen-report .prep-check{width:19px;height:19px;accent-color:var(--teal);cursor:pointer}
+.kitchen-report .prep-table tr.is-prepared>th:first-child strong{text-decoration:line-through}
+.kitchen-report .kitchen-note{font-size:12px;margin-top:12px}
+.kitchen-report .dispatch-card{border:1px solid var(--line);border-radius:9px;margin:10px 0;overflow:hidden}
+.kitchen-report .dispatch-card header{display:flex;justify-content:space-between;align-items:center;background:#edf5f3;padding:11px 14px}
+.kitchen-report .dispatch-card h4{margin:0;color:#184f45;font-size:16px}
+.kitchen-report .dispatch-card header span{font-size:12px;color:var(--muted)}
+.kitchen-report .dispatch-card table{min-width:420px}
+.kitchen-report .dispatch-card table th{white-space:normal}
+.kitchen-report .send-qty{font-weight:750;color:#145c4e;white-space:nowrap}
+.kitchen-report .followup{border:1px solid var(--line);border-radius:8px;margin:9px 0;padding:0 12px}
+.kitchen-report .followup summary{font-size:14px;font-weight:650;padding:13px 0;cursor:pointer}
+.kitchen-report .kitchen-clear{background:#e1f4e7;color:#146348}
+@media(max-width:700px){.kitchen-report .kitchen-metrics{gap:6px}.kitchen-report .kitchen-metrics article{padding:9px}.kitchen-report .kitchen-metrics strong{font-size:23px}.kitchen-report .kitchen-actions{justify-content:flex-start}}
+@media print{body{display:block;background:white}main{padding:0;max-width:none}.sidebar,.topbar,.clockbar,footer,.kitchen-actions,.email-preview{display:none!important}.kitchen-report{border:0;box-shadow:none;padding:0}.kitchen-report .table-wrap{overflow:visible}.kitchen-report .prep-table,.kitchen-report .dispatch-card table{min-width:0;font-size:10px}.kitchen-report .prep-table th,.kitchen-report .prep-table td{padding:5px;white-space:normal}.kitchen-report .dispatch-card{break-inside:avoid}.kitchen-report h3{break-after:avoid}.kitchen-report .kitchen-metrics{margin:10px 0}.kitchen-report .kitchen-metrics strong{font-size:22px}}
+.kitchen-report .report-date-filter{display:flex;align-items:end;gap:10px;flex-wrap:wrap;background:#f3f7f6;border:1px solid var(--line);padding:12px;border-radius:8px;margin-top:14px}
+.kitchen-report .report-date-filter label{display:grid;gap:4px;font-size:12px;font-weight:650;color:var(--muted);min-width:165px}
+.kitchen-report .report-history{display:flex;gap:7px;flex-wrap:wrap;align-items:center;font-size:12px;color:var(--muted);margin-top:10px}
+.kitchen-report .report-history a{padding:4px 8px;border:1px solid var(--line);border-radius:5px;text-decoration:none}
+.kitchen-report .report-history a[aria-current=page]{background:#e4f2ec;font-weight:750}
+@media print{.kitchen-report .report-date-filter,.kitchen-report .report-history{display:none!important}}
