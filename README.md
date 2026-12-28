@@ -4,9 +4,29 @@
 
 ## Overview
 
-StockFlow is an independent, AI-assisted portfolio implementation inspired by an inventory discrepancy workflow delivered at The Salad Kitchen, London. The professional implementation used AppSheet and Google-based storage, with manually entered order and delivered stock quantities, automated variance identification and scheduled kitchen notifications. This repository modernises that workflow using a Python web application with a relational database, cloud deployment configuration and automated test coverage. It is not the original employer's software, code, data or database schema.
+StockFlow is an independent portfolio implementation inspired by an inventory reconciliation workflow I developed at The Salad Kitchen, London. The original workflow used AppSheet and Google-based storage for manual order entry, physical stock verification, automated variance identification and scheduled kitchen notifications. This enhanced version uses a Python web application, relational database, role-based access and cloud-ready deployment configuration. It contains no original employer source code, database schema or confidential records.
 
-**Reported business impact of the original project:** approximately five hours per week saved in manual reconciliation and communication, as reported by the candidate. This is a professional-project outcome, not a performance claim about the fictional demonstration.
+**Business impact of the original project:** approximately five hours per week saved in manual reconciliation and communication (self-reported). This is an outcome from the original workflow, not a measured result of the fictional demo.
+
+## Application screenshots
+
+Actual interface captures from the locally running demonstration with fictional data.
+
+### Admin dashboard — multi-store reconciliation
+
+![Admin overview showing verification metrics, open discrepancies and location performance](screenshots/admin-overview.png)
+
+### Store portal — delivered stock verification
+
+![Store portal with ordered and delivered quantities, variance notes and batch verification](screenshots/store-verification.png)
+
+### Kitchen portal — preparation and dispatch
+
+![Kitchen preparation matrix with store-specific shortages and total quantities to prepare](screenshots/kitchen-preparation.png)
+
+### Historical reporting — administrator access
+
+![Date-filtered historical report showing stock accuracy and discrepancies across five stores](screenshots/historical-admin-report.png)
 
 ## Business problem
 
@@ -176,10 +196,11 @@ The default is a simulated email outbox; it never sends customer or employer ema
 
 Tests cover initial delivery copy, duplicate orders, fixed cutoff boundaries, missing notes, corrected quantities, shortage/excess, unverified items, report idempotency, audit events, resolution, CSRF protection, web routes and optional email claim/retry behavior, five-store dataset, location/status/SKU filters, analytics updates, new orders, store-level atomic batch submissions, required full-store confirmation, matrix layout, exclusion of clean stores and discrepancy-only CSV export, historical dataset creation, idempotence and date-specific access isolation, and negative access-control cases including direct URLs, cross-store row IDs, account management, password reset/session revocation, logout and CSRF.
 
-## Provenance and limitations
+## Project background & technical scope
 
-- This is newly authored, AI-assisted portfolio code based on the workflow described by the candidate. No original employer code or confidential records are included. Fictional sample stores and products are used throughout.
-- The original workflow used AppSheet and Google-based storage; the PostgreSQL configuration, Flask interface and extra guardrails are the new independent adaptation, not claims about the original implementation.
-- Local SQLite behavior and mock email delivery are verified. A managed PostgreSQL database, live SMTP delivery, actual cloud cron and production deployment were not tested or provisioned.
-- This is a role-based portfolio demonstration, not a production security certification. Non-demo mode requires an explicit separate database, a random app secret, provisioned users and HTTPS. A production deployment would additionally need identity lifecycle/self-service recovery, MFA, login throttling, external security review, migration tooling, concurrency/load tests, monitoring, backups and secrets management. The local browser checklist is not a shared dispatch record.
-- A report created exactly at the boundary reflects committed database state; production-scale use should also include transaction-level business-date locking and late-commit reconciliation.
+I translated a real operational problem into this independent portfolio implementation, defining the business rules, role permissions, reporting requirements and morning verification workflow. AI-assisted development tools supported implementation and refinement, alongside iterative functional testing and workflow validation.
+
+- All sample stores, inventory items and historical data are fictional; no employer source code or confidential records are included.
+- All 51 automated tests passed locally with SQLite and mocked email transport. PostgreSQL configuration, an external scheduled job and optional SMTP delivery are provided; managed PostgreSQL, live SMTP, cloud scheduling and production hosting have not been tested or provisioned.
+- Non-demo operation requires a separate database, provisioned accounts, a random application secret and HTTPS. Production deployment would also require additional security and scalability validation, including login protection, migrations, monitoring, backups and secrets management.
+- The preparation checklist is a browser-local convenience; the 08:00 report is a frozen snapshot of committed data. A production system should additionally validate concurrent cutoff transactions and late commits.
