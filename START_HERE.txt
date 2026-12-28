@@ -1,0 +1,21 @@
+STOCKFLOW V4 — ROLE-BASED WORKSPACES
+1. Stop the older server with Ctrl+C. Extract the ZIP and open the project folder in VS Code.
+2. Open Terminal in the folder containing app.py and requirements.txt. Run:
+   py -m venv .venv
+   .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+   .\.venv\Scripts\python.exe -m unittest discover -s tests -v
+   .\.venv\Scripts\python.exe app.py
+3. Open http://127.0.0.1:5000 and sign in. Fictional local demo credentials are listed on the login page.
+   admin / AdminDemo!2026
+   harbour / HarbourDemo!2026
+   kitchen / KitchenDemo!2026
+   The remaining four store accounts are listed on the login page.
+4. Log in as a store manager; only your own order, delivery and reports are shown.
+   At 07:30 verify the store. Sign out and sign in as kitchen. Set the demo clock to 08:00,
+   review the kitchen report and resolve a discrepancy. Sign out and sign in as admin
+   to see cross-store analytics, business reports, audit trail and account management.
+5. All information is fictional. No real email is sent by default. Demo passwords are not production credentials.
+6. A new stockflow_v4.db file is created. Earlier V3 databases remain untouched.
+Read README.md for role policy, limitations, architecture and deployment configuration.
+
+Optional: after the first app launch, stop it, run python seed_history.py with the same virtual environment, and restart.
